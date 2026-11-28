@@ -624,6 +624,58 @@ def test_replicas_starting_together_on_a_database_before_a_later_table_all_open_
         engine.dispose()
 
 
+@pytest.mark.parametrize("backend", ["sqlite", "postgresql"])
+def test_an_event_context_before_revision_8_gains_harness_version_and_keeps_its_rows(
+    tmp_path: Path, backend: str
+) -> None:
+    url = _shared(tmp_path, backend)
+    _empty(url)
+    first = _value(open_repository(url))
+    assert first.add([numbered(1)]) == IOSuccess(None)
+    with first.engine.begin() as connection:
+        connection.execute(
+            event_context.insert(), {"event_id": numbered(1).event_id, "tool": "search"}
+        )
+        connection.execute(text(f"DROP VIEW {EVENT_WIDE}"))
+        connection.execute(text("ALTER TABLE event_context DROP COLUMN harness_version"))
+        connection.execute(text(_WIDE_BEFORE_REVISION_8))
+    first.engine.dispose()
+
+    repository = _value(open_repository(url))
+
+    columns = {item["name"] for item in inspect(repository.engine).get_columns(EVENT_WIDE)}
+    assert "harness_version" in columns
+    with repository.engine.connect() as connection:
+        kept = connection.execute(
+            text("SELECT tool, harness_version FROM event_wide WHERE event_id = :id"),
+            {"id": numbered(1).event_id},
+        ).one()
+    assert tuple(kept) == ("search", None)
+    said = dataclasses.replace(
+        numbered(2),
+        event=dataclasses.replace(
+            numbered(2).event, context=Context(tool="create_issue", harness_version="2.3.2")
+        ),
+    )
+    assert repository.add([said]) == IOSuccess(None)
+    with repository.engine.connect() as connection:
+        assert (
+            connection.execute(
+                text("SELECT harness_version FROM event_wide WHERE event_id = :id"),
+                {"id": said.event_id},
+            ).scalar()
+            == "2.3.2"
+        )
+    repository.engine.dispose()
+
+
+#: A view as a server before revision 8 made it: without `harness_version`.
+_WIDE_BEFORE_REVISION_8 = (
+    "CREATE VIEW event_wide AS SELECT event.*, event_context.tool FROM event"
+    " LEFT OUTER JOIN event_context ON event_context.event_id = event.event_id"
+)
+
+
 def test_a_connection_the_database_dropped_is_replaced_before_it_is_used() -> None:
     if not POSTGRES:
         pytest.skip("AART_CLI_TELEMETRY_TEST_POSTGRES_URL names no database")

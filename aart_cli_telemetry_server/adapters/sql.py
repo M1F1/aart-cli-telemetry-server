@@ -10,8 +10,9 @@ A database this server did not create, or created at another schema version, is 
 exactly as it is. A table schema version 1 gained later -- `failure`, for `aart_cli.failed`,
 `automation`, for events sent as automation, `failure_cause`, for what a failure's exception
 was raised from, and `event_context`, for where and how an event happened -- is created in a
-version-1 database that does not have it yet, as is the view `event_wide`, and nothing else in it
-changes. Servers
+version-1 database that does not have it yet, as is the view `event_wide`; a nullable column a
+later revision added to one of them -- `event_context.harness_version`, revision 8 -- is added
+where it is missing, and the view made again with it. Nothing else in it changes. Servers
 starting together on one database check and create the schema one at a time, and a connection the
 database dropped -- a restart, a failover, an idle timeout -- is replaced before it is used.
 """
@@ -198,8 +199,8 @@ automation = Table(
 _marked = automation.alias("marked")
 _automated = exists().where(_marked.c.event_id == events.c.event_id)
 
-#: Where and how an event happened, and what its request was sent from (revision 7). An event
-#: that said none of it has no row.
+#: Where and how an event happened, and what its request was sent from (revision 7, and 8's
+#: `harness_version`). An event that said none of it has no row.
 event_context = Table(
     "event_context",
     metadata,
@@ -218,6 +219,7 @@ event_context = Table(
     Column("credential_inputs", Integer(), nullable=True),
     Column("tool", String(200), nullable=True),
     Column("session", String(36), nullable=True),
+    Column("harness_version", String(64), nullable=True),
     Column("os", String(16), nullable=True),
     Column("arch", String(16), nullable=True),
     Column("python", String(32), nullable=True),
@@ -902,6 +904,7 @@ _DIMENSIONS: dict[Dimension, Any] = {
             Dimension.COLLECTION,
             Dimension.PREVIOUS_VERSION,
             Dimension.TOOL,
+            Dimension.HARNESS_VERSION,
             Dimension.OS,
             Dimension.ARCH,
             Dimension.PYTHON,
@@ -935,6 +938,7 @@ def _context(row: Any) -> Context:
         credential_inputs=row.credential_inputs,
         tool=row.tool,
         session=row.session,
+        harness_version=row.harness_version,
     )
 
 
@@ -1063,8 +1067,27 @@ def _prepare(engine: Engine) -> None:
         for later in (failures, automation, failure_causes, event_context):
             if later.name not in tables:
                 later.create(connection)
-        if EVENT_WIDE not in inspect(connection).get_view_names():
+        gained = _gain_columns(connection, event_context)
+        views = inspect(connection).get_view_names()
+        if gained and EVENT_WIDE in views:
+            # The view names the columns it was made with; made again, it has the new ones.
+            connection.exec_driver_sql(f"DROP VIEW {EVENT_WIDE}")
+            views = []
+        if EVENT_WIDE not in views:
             connection.exec_driver_sql(_wide(connection.dialect))
+
+
+def _gain_columns(connection: Connection, table: Table) -> bool:
+    """Add to `table` each nullable column a later revision gave it; whether any was added.
+
+    Rows already kept hold `NULL` in it, as an event that did not say it does."""
+
+    present = {column["name"] for column in inspect(connection).get_columns(table.name)}
+    missing = [column for column in table.columns if column.name not in present]
+    for column in missing:
+        kind = column.type.compile(dialect=connection.dialect)
+        connection.exec_driver_sql(f"ALTER TABLE {table.name} ADD COLUMN {column.name} {kind}")
+    return bool(missing)
 
 
 def _one_at_a_time(connection: Connection) -> None:

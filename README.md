@@ -16,7 +16,9 @@ installations and automated ones apart, so fresh CI jobs do not read as new peop
 revision 7 an event may also say where and how it happened -- which harness, user or project
 scope, which Registry alias, TUI or CLI, the version it was updated from, whether it came in a
 Collection or a plugin, how long the action took, which tool of an MCP was called, a pseudonymous
-session -- and a request what it was sent from (OS, architecture, Python). Never a project, a
+session -- and a request what it was sent from (OS, architecture, Python). From revision 8 a use
+may say the version its harness reported of itself (`harness_version`, OpenCode 2's `2.3.2`); a
+use that did not, OpenCode 1.x's or an older client's, is listed as not said. Never a project, a
 path, a Registry address, a user or host name, or a value anyone typed.
 
 - **The contract** between aart-cli and this server is [`docs/telemetry-api-v1.md`](docs/telemetry-api-v1.md)
@@ -133,7 +135,7 @@ Swagger UI's script and style come from a CDN; a network that blocks it still ha
 | `GET /api/v1/artifacts` | Every artifact installed, updated, removed or used: counts, how many installations hold it now, its latest version, and a plugin's skills' uses. `sort=installs\|uses\|holders\|recent\|name`, `q`, `artifact_type`, `limit`. |
 | `GET /api/v1/artifacts/{artifact_type}/{artifact_id}` | One artifact: its counts, versions, days, sources, and a plugin's skills. `404` when nothing selected is about it. |
 | `GET /api/v1/events` | The events kept, newest first, a page at a time: `event_type`, `artifact_type`, `artifact_id`, `members=true` for a plugin's skills too, `limit`, `before=<next_before>`. |
-| `GET /api/v1/breakdown` | The events grouped by 1 to 3 dimensions (`by=harness&by=interface`), each group with its events and installations, most events first: `event_type`, `artifact_type`, `source`, `artifact_id`, `artifact_version`, `client_version`, `automated`, `day`, `harness`, `scope`, `registry`, `interface`, `via`, `collection`, `previous_version`, `tool`, `os`, `arch`, `python`. Also `event_type`, `artifact_id`, `members`, `limit`. |
+| `GET /api/v1/breakdown` | The events grouped by 1 to 3 dimensions (`by=harness&by=interface`), each group with its events and installations, most events first: `event_type`, `artifact_type`, `source`, `artifact_id`, `artifact_version`, `client_version`, `automated`, `day`, `harness`, `scope`, `registry`, `interface`, `via`, `collection`, `previous_version`, `tool`, `harness_version`, `os`, `arch`, `python`. Also `event_type`, `artifact_id`, `members`, `limit`. |
 | `GET /api/v1/client-versions` | The aart-cli versions events were sent from, and by how many installations. |
 | `GET /api/v1/stats/summary?days=30` | Uses, installs, updates, removals, people's and automated active installations, uses of tools aart-cli did not install, failures aart-cli met. |
 | `GET /api/v1/stats/top-artifacts?days=30&limit=20` | Artifacts by uses. |
@@ -164,7 +166,7 @@ claude mcp add --transport http aart-telemetry http://127.0.0.1:8765/mcp
 ### Analysis in SQL
 
 The view `event_wide` is every event with all it said, one row each: the event's own columns,
-`automated`, `harness` (a use's source's when it named none), the revision 7 context and the
+`automated`, `harness` (a use's source's when it named none), the revision 7 and 8 context and the
 request's `os`, `arch` and `python`; what an event did not say is `NULL`. On PostgreSQL, a role
 that may read it and nothing else:
 
