@@ -256,8 +256,9 @@ _TOOLS = (
         "breakdown",
         "Events grouped by up to three dimensions -- harness, scope (user or project), Registry, "
         "interface (TUI or CLI), via (direct, collection, plugin), collection, tool, automated, "
-        "event_type, artifact, version, previous_version, client_version, day, os, arch, "
-        "python -- with how many installations sent each group. Use it for questions such as "
+        "event_type, artifact, version, previous_version, client_version, day, harness_version "
+        "(the harness's own version, such as OpenCode's), os, arch, python -- with how many "
+        "installations sent each group. Use it for questions such as "
         "which harness installs what, or what people rather than CI install.",
         _Breakdown,
         _breakdown,

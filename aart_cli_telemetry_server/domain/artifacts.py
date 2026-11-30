@@ -639,6 +639,7 @@ class Dimension(StrEnum):
     COLLECTION = "collection"
     PREVIOUS_VERSION = "previous_version"
     TOOL = "tool"
+    HARNESS_VERSION = "harness_version"
     OS = "os"
     ARCH = "arch"
     PYTHON = "python"

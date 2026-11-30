@@ -60,7 +60,7 @@ __all__ = [
 MAX_BODY_BYTES = 1024 * 1024
 #: The last revision of version 1 this server holds, as `GET /api/v1/contract` says it: the
 #: contract's table of revisions ends here.
-CONTRACT_REVISION = 7
+CONTRACT_REVISION = 8
 MAX_EVENTS = 500
 
 _UUID = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
@@ -70,6 +70,8 @@ _KIND = r"^[a-z0-9-]{1,64}$"
 _VERSION = r"^[0-9A-Za-z.+-]{1,64}$"
 _SLUG = r"^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
 _DIGEST = r"^sha256:[0-9a-f]{64}$"
+#: A harness's version as it reported itself (revision 8): the pattern aart-cli tests it by too.
+_HARNESS_VERSION = r"^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,6}(?:[-+][0-9A-Za-z.\-]{1,32})?$"
 #: The longest action a duration is kept for: a day.
 MAX_DURATION_MS = 86_400_000
 MAX_INPUTS = 1000
@@ -166,6 +168,7 @@ Slug = Annotated[str, StringConstraints(pattern=_SLUG, max_length=64)]
 Version = Annotated[str, StringConstraints(pattern=_VERSION)]
 Name = Annotated[str, StringConstraints(pattern=_NAME)]
 Count = Annotated[int, Field(strict=True, ge=0, le=MAX_INPUTS)]
+HarnessVersion = Annotated[str, StringConstraints(pattern=_HARNESS_VERSION, max_length=64)]
 
 
 class _EnvironmentDocument(BaseModel):
@@ -212,6 +215,8 @@ class _EventDocument(BaseModel):
     credential_inputs: Count | None = None
     tool: Name | None = None
     session: Uuid | None = None
+    # Revision 8: the version the harness reported of itself.
+    harness_version: HarnessVersion | None = None
 
     def context(self) -> Context:
         return Context(
@@ -229,6 +234,7 @@ class _EventDocument(BaseModel):
             credential_inputs=self.credential_inputs,
             tool=self.tool,
             session=self.session,
+            harness_version=self.harness_version,
         )
 
     @model_validator(mode="after")
@@ -364,6 +370,7 @@ _EVENT_REASONS = {
     "credential_inputs": f"credential_inputs must be an integer from 0 to {MAX_INPUTS}",
     "tool": "tool must be 1-200 characters of [0-9A-Za-z._@:+-]",
     "session": "session must be a lowercase UUID",
+    "harness_version": "harness_version must be a version such as 2.3.2, at most 64 characters",
 }
 #: Reasons the contract's own rules give, by the custom error each raises.
 _RULE_REASONS = {

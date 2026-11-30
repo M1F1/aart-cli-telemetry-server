@@ -32,6 +32,7 @@ const DIMENSIONS = [
   ["artifact_version", "version"],
   ["previous_version", "updated from"],
   ["tool", "MCP tool"],
+  ["harness_version", "harness version"],
   ["source", "source"],
   ["automated", "automation"],
   ["client_version", "aart-cli"],

@@ -1,4 +1,4 @@
-"""Revision 7: where and how an event happened, and what its request was sent from.
+"""Revisions 7 and 8: where and how an event happened, and what its request was sent from.
 
 The contract takes each field only in the event types that can say it and refuses the rest by
 name; what it takes is kept with the event, listed with it, and selects and groups the read API's
@@ -48,6 +48,7 @@ _VALUES: dict[str, object] = {
     "credential_inputs": 1,
     "tool": "create_issue",
     "session": _SESSION,
+    "harness_version": "2.3.2",
 }
 
 
@@ -119,6 +120,7 @@ _HELD_IN = {
     "credential_inputs": _PLACED,
     "tool": _USES,
     "session": _USES,
+    "harness_version": _USES,
 }
 
 
@@ -165,6 +167,14 @@ def test_a_failure_holds_no_context(name: str) -> None:
         ({"registry": "Company"}, "registry must be a lowercase slug of 1-64 characters"),
         ({"harness": "a" * 65}, "harness must be a lowercase slug of 1-64 characters"),
         ({"session": "ses_123"}, "session must be a lowercase UUID"),
+        ({"harness_version": "v2.3.2"}, "harness_version must be a version such as 2.3.2"),
+        ({"harness_version": "2.3"}, "harness_version must be a version"),
+        ({"harness_version": "unknown"}, "harness_version must be a version"),
+        ({"harness_version": "/Users/x/opencode-v2.3.2"}, "harness_version must be a version"),
+        ({"harness_version": "2.3.2; x"}, "harness_version must be a version"),
+        ({"harness_version": "2.3.2-" + "a" * 60}, "harness_version must be a version"),
+        ({"harness_version": "2.3.2-" + "a" * 33}, "harness_version must be a version"),
+        ({"harness_version": 232}, "harness_version must be a version"),
         ({"duration_ms": -1}, "duration_ms must be an integer from 0 to 86400000"),
         ({"duration_ms": 1.5}, "duration_ms must be an integer"),
         ({"package_digest": "md5:abc"}, "package_digest must be sha256:"),
@@ -175,7 +185,9 @@ def test_a_context_the_contract_does_not_allow_is_refused_and_says_why(
     fields: dict[str, object], reason: str
 ) -> None:
     event_type = (
-        "artifact.used" if "harness" in fields or "session" in fields else "artifact.installed"
+        "artifact.used"
+        if {"harness", "session", "harness_version"} & set(fields)
+        else "artifact.installed"
     )
     (said,) = _reasons(_body(_event(1, event_type, **fields)))
 
@@ -320,6 +332,31 @@ def test_a_breakdown_groups_by_what_events_said_and_counts_installations(
     assert _groups(client, "by=scope&automated=false") == [
         {"scope": "user", "events": 3, "clients": 2}
     ]
+
+
+def test_a_breakdown_by_harness_version_puts_the_uses_that_said_none_apart(
+    client: TestClient,
+) -> None:
+    # Revision 8: OpenCode 2 says its version; OpenCode 1.x and older clients say none.
+    _send(
+        client,
+        _body(
+            _event(11, "artifact.used", harness_version="2.3.2"),
+            _event(12, "unmanaged.used", harness_version="2.3.2"),
+            _event(13, "artifact.used", harness_version="2.4.0-beta.1"),
+            _event(14, "artifact.used"),
+        ),
+    )
+
+    assert _groups(client, "by=harness_version") == [
+        {"harness_version": "2.3.2", "events": 2, "clients": 1},
+        {"harness_version": None, "events": 1, "clients": 1},
+        {"harness_version": "2.4.0-beta.1", "events": 1, "clients": 1},
+    ]
+    listed = {
+        event["event_id"][-2:]: event for event in client.get("/api/v1/events").json()["events"]
+    }
+    assert (listed["11"]["harness_version"], listed["14"]["harness_version"]) == ("2.3.2", None)
 
 
 def test_groups_come_most_events_first_then_most_installations_then_not_said_first() -> None:

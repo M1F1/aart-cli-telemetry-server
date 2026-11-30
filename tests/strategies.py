@@ -147,6 +147,7 @@ def contexts(draw: st.DrawFn, event_type: EventType, source: Source, artifact_ty
             else None
         ),
         session=seldom("session", st.sampled_from(SESSIONS)),
+        harness_version=seldom("harness_version", st.sampled_from(("2.3.2", "2.4.0-beta.1"))),
     )
 
 

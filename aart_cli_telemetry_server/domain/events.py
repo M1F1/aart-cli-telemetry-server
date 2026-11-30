@@ -157,8 +157,8 @@ _USES = frozenset({EventType.USED, EventType.UNMANAGED_USED})
 
 @dataclass(frozen=True, slots=True)
 class Context:
-    """Where and how an event happened (revision 7). Every field is optional; each is held by
-    the event types `CONTEXT_FOR` names, and by no other."""
+    """Where and how an event happened (revision 7; `harness_version` revision 8). Every field
+    is optional; each is held by the event types `CONTEXT_FOR` names, and by no other."""
 
     harness: str | None = None
     scope: Scope | None = None
@@ -174,6 +174,8 @@ class Context:
     credential_inputs: int | None = None
     tool: str | None = None
     session: str | None = None
+    #: The version the harness reported of itself (revision 8).
+    harness_version: str | None = None
 
     def given(self) -> tuple[str, ...]:
         """The names of the fields that hold something."""
@@ -197,6 +199,7 @@ CONTEXT_FOR: Mapping[str, frozenset[EventType]] = {
     "credential_inputs": _PLACED,
     "tool": _USES,
     "session": _USES,
+    "harness_version": _USES,
 }
 
 
